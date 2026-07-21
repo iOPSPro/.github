@@ -714,6 +714,12 @@
     "aliases": ["THY"]
   },
   {
+    "id": "tpa",
+    "code": "TPA",
+    "name": "Tampa International Airport",
+    "aliases": ["TPA"]
+  },
+  {
     "id": "turkish-airlines",
     "code": "Turkish",
     "name": "Turkish Airlines",
