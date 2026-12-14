@@ -252,8 +252,17 @@ jobs:
             const eventAction = String(context.payload.action || '');
             const isIssueFieldEvent = eventAction.startsWith('field_');
 
+            const isOmittedResponse = (val, { allowNa = false } = {}) => {
+              if (!val) return true;
+              const clean = String(val).replace(/^[_*~`]+|[_*~`]+$/g, '').trim().toLowerCase();
+              if (!clean) return true;
+              if (['no response', 'none', 'nil', 'null', 'unspecified'].includes(clean)) return true;
+              if (!allowNa && ['n/a', 'na', 'not applicable'].includes(clean)) return true;
+              return false;
+            };
+
             const lines = (issue.body || '').split(/\r?\n/);
-            const findResponseValue = (headings) => {
+            const findResponseValue = (headings, options = {}) => {
               const headingPatterns = headings.map(heading => {
                 const escapedHeading = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                 return new RegExp(`^###\\s*${escapedHeading}\\s*$`, 'i');
@@ -264,7 +273,7 @@ jobs:
                 for (let j = i + 1; j < lines.length; j += 1) {
                   const candidate = lines[j].trim();
                   if (/^###\s+/.test(candidate)) return '';
-                  if (!candidate || candidate === '_No response_') continue;
+                  if (!candidate || isOmittedResponse(candidate, options)) continue;
                   return candidate;
                 }
                 return '';
@@ -272,12 +281,12 @@ jobs:
               return '';
             };
 
-            const bodySegmentValue = findResponseValue([segmentHeading]);
+            const bodySegmentValue = findResponseValue([segmentHeading], { allowNa: true });
             const bodyOrganizationInput = findResponseValue([
               organizationHeading,
               'Customer (if applicable)',
               'Customer / tenant (if applicable)'
-            ]);
+            ], { allowNa: false });
             const segmentValue = isIssueFieldEvent && currentSegmentValue
               ? currentSegmentValue
               : bodySegmentValue || currentSegmentValue;
@@ -309,7 +318,7 @@ jobs:
               issueFieldValues.length = 0;
             };
 
-            if (segmentValue) {
+            if (segmentValue && !isOmittedResponse(segmentValue, { allowNa: true })) {
               if (!validSegments.has(segmentValue)) {
                 throw new Error(
                   `Unsupported ${segmentFieldName} response "${segmentValue}" on #${issue_number}. Expected one of: ${[...validSegments].join(', ')}.`
@@ -323,7 +332,7 @@ jobs:
             let canonicalOrganization = '';
             let organizationStatus = 'blank';
 
-            if (organizationInput) {
+            if (organizationInput && !isOmittedResponse(organizationInput, { allowNa: false })) {
               const organizationKey = normalizeKey(organizationInput);
               const registryEntry = registryByKey.get(organizationKey);
               if (registryEntry) {

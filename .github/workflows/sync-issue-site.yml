@@ -210,6 +210,22 @@ jobs:
             const eventAction = String(context.payload.action || '');
             const isIssueFieldEvent = eventAction.startsWith('field_');
 
+            const isOmittedResponse = (val) => {
+              if (!val) return true;
+              const clean = String(val).replace(/^[_*~`]+|[_*~`]+$/g, '').trim().toLowerCase();
+              return (
+                !clean ||
+                clean === 'no response' ||
+                clean === 'none' ||
+                clean === 'n/a' ||
+                clean === 'na' ||
+                clean === 'nil' ||
+                clean === 'null' ||
+                clean === 'unspecified' ||
+                clean === 'not applicable'
+              );
+            };
+
             const lines = (issue.body || '').split(/\r?\n/);
             const findResponseValue = (headings) => {
               const headingPatterns = headings.map(heading => {
@@ -222,7 +238,7 @@ jobs:
                 for (let j = i + 1; j < lines.length; j += 1) {
                   const candidate = lines[j].trim();
                   if (/^###\s+/.test(candidate)) return '';
-                  if (!candidate || candidate === '_No response_') continue;
+                  if (!candidate || isOmittedResponse(candidate)) continue;
                   return candidate;
                 }
                 return '';
@@ -235,7 +251,7 @@ jobs:
               ? currentSiteValue
               : bodySiteInput || currentSiteValue;
 
-            if (!siteInput) {
+            if (!siteInput || isOmittedResponse(siteInput)) {
               core.info(`No "${siteFieldName}" value found on #${issue_number}. Skipping ${siteFieldName}.`);
               core.setOutput('site_status', 'blank');
               return;
