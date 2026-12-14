@@ -98,6 +98,15 @@ jobs:
             const escapedHeading = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             // GitHub issue forms render question labels as `###` markdown headings.
             const headingPattern = new RegExp(`^###\\s*${escapedHeading}\\s*$`, 'i');
+            const isOmittedResponse = (val, { allowNa = true } = {}) => {
+              if (!val) return true;
+              const clean = String(val).replace(/^[_*~`]+|[_*~`]+$/g, '').trim().toLowerCase();
+              if (!clean) return true;
+              if (['no response', 'none', 'nil', 'null', 'unspecified'].includes(clean)) return true;
+              if (!allowNa && ['n/a', 'na', 'not applicable'].includes(clean)) return true;
+              return false;
+            };
+
             const lines = issueBody.split(/\r?\n/);
 
             const findResponseValue = () => {
@@ -105,7 +114,8 @@ jobs:
                 if (!headingPattern.test(lines[i].trim())) continue;
                 for (let j = i + 1; j < lines.length; j += 1) {
                   const candidate = lines[j].trim();
-                  if (!candidate) continue;
+                  if (/^###\s+/.test(candidate)) return '';
+                  if (!candidate || isOmittedResponse(candidate, { allowNa: true })) continue;
                   return candidate;
                 }
                 return '';
@@ -114,8 +124,8 @@ jobs:
             };
 
             const responseValue = findResponseValue();
-            if (!responseValue) {
-              core.info(`Heading "${heading}" not found on #${issue_number}. Skipping.`);
+            if (!responseValue || isOmittedResponse(responseValue, { allowNa: true })) {
+              core.info(`Heading "${heading}" not found or empty on #${issue_number}. Skipping.`);
               return;
             }
 

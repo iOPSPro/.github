@@ -68,6 +68,22 @@ jobs:
             const escapedHeading = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             // GitHub issue forms render question labels as `###` markdown headings.
             const headingPattern = new RegExp(`^###\\s*${escapedHeading}\\s*$`, 'i');
+            const isOmittedResponse = (val) => {
+              if (!val) return true;
+              const clean = String(val).replace(/^[_*~`]+|[_*~`]+$/g, '').trim().toLowerCase();
+              return (
+                !clean ||
+                clean === 'no response' ||
+                clean === 'none' ||
+                clean === 'n/a' ||
+                clean === 'na' ||
+                clean === 'nil' ||
+                clean === 'null' ||
+                clean === 'unspecified' ||
+                clean === 'not applicable'
+              );
+            };
+
             const lines = issueBody.split(/\r?\n/);
 
             const findResponseValue = () => {
@@ -75,7 +91,8 @@ jobs:
                 if (!headingPattern.test(lines[i].trim())) continue;
                 for (let j = i + 1; j < lines.length; j += 1) {
                   const candidate = lines[j].trim();
-                  if (!candidate) continue;
+                  if (/^###\s+/.test(candidate)) return '';
+                  if (!candidate || isOmittedResponse(candidate)) continue;
                   return candidate.toLowerCase();
                 }
                 return '';
